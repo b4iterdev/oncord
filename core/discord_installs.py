@@ -61,10 +61,33 @@ def _is_phoenix_app(app):
     return (app / f"Contents/Helpers/{app.stem} Helper (Media Engine).app").is_dir()
 
 
+def _boot_version(root):
+    """The Phoenix that last booted there, from its own phoenix/boot-state, or None."""
+    try:
+        state = json.loads((root / "phoenix/boot-state").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    version = state.get("version") if isinstance(state, dict) else None
+    return version if isinstance(version, str) and re.fullmatch(r"\d+(\.\d+)+", version) else None
+
+
+def _builds(discord):
+    """Its phoenix-* folders, best first. macOS doesn't let other apps look in Discord's folder, and a folder it
+    won't show looks empty: phoenix/boot-state names the build that is there then."""
+    root = folder(discord)
+    try:
+        builds = list(root.glob("phoenix-*"))
+    except OSError:
+        builds = []
+    if not builds and (version := _boot_version(root)):
+        builds = [root / f"phoenix-{version}"]
+    return sorted(builds, key=version_key, reverse=True)
+
+
 def phoenixes(discord):
     """[(its folder, program)], best first. A folder without its program is still being downloaded."""
     found = []
-    for build in sorted(folder(discord).glob("phoenix-*"), key=version_key, reverse=True):
+    for build in _builds(discord):
         if WINDOWS:
             programs = [build / f"{discord.program}.exe"]
         elif MAC:

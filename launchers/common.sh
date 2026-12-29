@@ -71,6 +71,15 @@ discords_to_try() {
 }
 discord_data() { case $1 in stable) echo discord ;; *) echo "discord$1" ;; esac }
 
+# The phoenix-<version> folder of the build that last booted, from Discord's own phoenix/boot-state. macOS doesn't
+# let other apps look in Discord's folder, so the phoenix-* folders can't be seen there.
+phoenix_boot() {
+    local file=$1/phoenix/boot-state version
+    [ -f "$file" ] || return 0
+    version=$(sed -n 's/.*"version" *: *"\([0-9][0-9.]*\)".*/\1/p' "$file" 2>/dev/null | head -1)
+    [ -z "$version" ] || echo "$1/phoenix-$version"
+}
+
 # A Discord before the recorded one has Phoenix now: its shortcuts open oncord from here on, and the
 # other's are as they were.
 move_shortcuts() {

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "core"), str(ROOT / "installer")]
@@ -68,6 +69,28 @@ def test_choice():
         ("discord-phoenix", STABLE),
     ):
         assert di.of_program(Path("x") / name) == discord
+
+
+def test_boot_state_when_the_folder_cannot_be_listed():
+    """macOS doesn't let other apps look in Discord's folder: its phoenix/boot-state says which build is there."""
+    for system in SYSTEMS:
+        on(system)
+        old = add(system, STABLE, "2.0.9")
+        new = add(system, STABLE, "2.0.102170")
+        state = di.folder(STABLE) / "phoenix/boot-state"
+        state.parent.mkdir()
+        state.write_text('{"schema": 1, "version": "2.0.102170", "attempts": 0, "stable": true}', encoding="utf-8")
+        listed = Path.glob
+
+        def denied(self, pattern):
+            return iter(()) if pattern == "phoenix-*" else listed(self, pattern)
+
+        with mock.patch.object(Path, "glob", denied):
+            assert di.used() == STABLE and [p for _, p in di.phoenixes(STABLE)] == [new]
+        assert [p for _, p in di.phoenixes(STABLE)] == [new, old], "listing it still finds every build"
+        state.write_text("{", encoding="utf-8")
+        with mock.patch.object(Path, "glob", denied):
+            assert di.used() is None, "a damaged boot-state is not a build"
 
 
 def test_windows_shortcuts():

@@ -79,6 +79,15 @@ assert sh('echo "$DATA $PORT"', XDG_DATA_HOME=str(tmp / "xdg"), ONCORD_PORT="4")
 assert (tmp / "xdg" / "oncord").is_dir()
 assert sh('echo "$ONCORD_MAC"', mac=True) == "1\n"
 
+# the build that last booted: macOS doesn't let other apps look in Discord's folder
+state = home / ".config/discord/phoenix/boot-state"
+state.parent.mkdir(parents=True)
+state.write_text('{"schema": 1, "version": "2.0.102170", "attempts": 0, "stable": true}', encoding="utf-8")
+assert sh('phoenix_boot "$HOME/.config/discord"') == f"{home}/.config/discord/phoenix-2.0.102170\n"
+assert sh('phoenix_boot "$HOME/nowhere"; echo ok') == "ok\n"
+state.write_text("{", encoding="utf-8")
+assert sh('phoenix_boot "$HOME/.config/discord"; echo ok') == "ok\n"
+
 assert sh("code_stamp") == "9.8.7-1700000500.2500000000\n", sh("code_stamp")
 assert sh("code_stamp", mac=True) == "9.8.7-1700000500\n", sh("code_stamp", mac=True)
 shutil.copytree(root, tmp / "bare")

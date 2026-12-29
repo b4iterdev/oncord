@@ -14,7 +14,13 @@ PHX_NAMES=(discord-phoenix DiscordDevelopm)
 # program is still being downloaded.
 CONFIG=$HOME/.config
 PHX= PHX_BIN= KEY=
-builds() { printf '%s\n' "$CONFIG/$1"/phoenix-* | sort -rV | sed "s|^|$2 |"; }
+builds() {
+    local list
+    list=$(compgen -G "$CONFIG/$1/phoenix-*" || true)
+    # a folder the system won't show (macOS): Discord's own phoenix/boot-state names the build that booted
+    [ -n "$list" ] || list=$(phoenix_boot "$CONFIG/$1")
+    [ -z "$list" ] || printf '%s\n' "$list" | sort -rV | sed "s|^|$2 |"
+}
 while read -r key dir; do
     for b in discord-phoenix DiscordDevelopment; do
         if [[ -n $dir && -x $dir/bin/$b ]]; then KEY=$key PHX=$dir PHX_BIN=$dir/bin/$b; break 2; fi

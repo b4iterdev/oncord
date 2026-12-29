@@ -43,13 +43,18 @@ app_version() { /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "
 
 find_phoenix() {
     if [ -n "${ONCORD_PHOENIX:-}" ]; then echo "${ONCORD_PHOENIX%/}"; return; fi
-    local best="" bestv="" app v key name dir support="$HOME/Library/Application Support"
+    local best="" bestv="" app v key name dir boot apps support="$HOME/Library/Application Support"
     for key in $(discords_to_try "$support"); do
         case $key in stable) name="Discord" ;; ptb) name="Discord PTB" ;; canary) name="Discord Canary" ;; esac
         dir=$support/$(discord_data "$key")
-        # Discord downloads each version to its own folder
-        for app in "$dir"/phoenix-*/"$name.app" "$dir"/phoenix-*/*/"$name.app" \
-                   "/Applications/$name.app" "$HOME/Applications/$name.app"; do
+        # Discord downloads each version to its own folder. macOS doesn't let other apps look in Discord's folder,
+        # so there the build that last booted (its phoenix/boot-state) is tried too.
+        boot=$(phoenix_boot "$dir")
+        apps=()
+        [ -z "$boot" ] || apps+=("$boot/$name.app")
+        apps+=("$dir"/phoenix-*/"$name.app" "$dir"/phoenix-*/*/"$name.app" \
+               "/Applications/$name.app" "$HOME/Applications/$name.app")
+        for app in "${apps[@]}"; do
             is_phoenix "$app" || continue
             v=$(app_version "$app") || continue
             if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$v" ]; then
